@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="author" content="durinori">
+<meta name="copyright" content="© 2026 이야기 탐험 · durinori. All rights reserved.">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>이야기 탐험대</title>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -250,6 +252,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 .hero-start .mic-s{margin:-4px auto 10px}
 @keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.45)}50%{box-shadow:0 0 0 6px rgba(229,72,77,0)}}
 @media print{.mic,.mic-s{display:none}}
+.copy{text-align:center;font-size:12px;color:var(--ink-soft);margin:24px 16px 0;line-height:1.6}
 </style>
 </head>
 <body>
@@ -267,6 +270,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 </header>
 
 <main id="app"></main>
+<footer class="copy">© 2026 이야기 탐험 · durinori. All rights reserved.</footer>
 <input type="file" id="loadFile" accept=".json,application/json" hidden onchange="importSave(this)">
 
 <script>
