@@ -244,6 +244,12 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 .resume-box{background:var(--purple-light);border-radius:16px;padding:14px 12px;margin:14px auto 4px;max-width:340px;font-size:14px;color:var(--purple-dark)}
 .resume-info{font-size:13px;margin:4px 0 12px;color:var(--ink-soft)}
 .or-line{font-size:12px;color:var(--ink-soft);margin:16px 0 -6px}
+.mic{width:52px;flex-shrink:0;border:2px solid var(--purple);border-radius:var(--r-sm);background:var(--white);font-size:22px;cursor:pointer}
+.mic.on,.mic-s.on{background:#FFE3E3;border-color:#E5484D;animation:micPulse 1s infinite}
+.mic-s{display:block;margin:6px 0 4px auto;border:1.5px solid var(--purple);border-radius:99px;background:var(--white);color:var(--purple-dark);font-size:13px;font-weight:700;padding:5px 12px;cursor:pointer}
+.hero-start .mic-s{margin:-4px auto 10px}
+@keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(229,72,77,.45)}50%{box-shadow:0 0 0 6px rgba(229,72,77,0)}}
+@media print{.mic,.mic-s{display:none}}
 </style>
 </head>
 <body>
@@ -982,7 +988,7 @@ function pickBoxes(){
   ta.value = [...document.querySelectorAll('#chipBox input:checked')].map(x => x.value).join(', ');
   ta.focus();
 }
-function pickChip(el){ const ta = $('ans'); ta.value = el.textContent; ta.focus(); }
+function pickChip(el){ stopVoice(); const ta = $('ans'); ta.value = el.textContent; ta.focus(); }
 
 // ===== 소크라테스식 생각 질문 =====
 // 답을 정해 주지 않고 "왜?", "만약?", "다른 사람이라면?"을 되물어서 아이가 스스로 이야기를 깊게 만들어요
@@ -1016,7 +1022,7 @@ function askFollow(q){
     + ['왜냐하면 ','만약에 ','내 생각에는 '].map(s => `<button class="chip starter" onclick="startWith(this)">${s}…</button>`).join('');
   const ta = $('ans'); ta.value = S.a[q.k + '_why'] || ''; ta.placeholder = '정답은 없어! 떠오르는 대로 써 봐요 🧠'; ta.focus();
 }
-function startWith(el){ const ta = $('ans'); ta.value = el.textContent.replace('…',''); ta.focus(); }
+function startWith(el){ stopVoice(); const ta = $('ans'); ta.value = el.textContent.replace('…',''); ta.focus(); }
 function answerFollow(v){
   const q = getQ(view.mission, view.q);
   view.follow = false;
@@ -1030,6 +1036,7 @@ function answerFollow(v){
 }
 
 function sendAnswer(){
+  stopVoice();
   const ta = $('ans'), v = ta.value.trim();
   if (!v){ toast('생각을 한 줄이라도 써 줘요! 보기를 눌러도 돼요 😊'); return; }
   if (view.follow) return answerFollow(v);
@@ -1387,6 +1394,55 @@ function copyBook(){
   const txt = `${S.a.title || '나의 이야기'} — 글 ${S.name}\n\n` + S.scenes.map((s,n) => `[${n+1}컷] ${s}${S.board[n].line ? `\n  💬 ${S.board[n].line}` : ''}`).join('\n\n');
   copyText(txt).then(() => toast('이야기를 복사했어요! 📋'));
 }
+
+// ===== 🎤 말로 쓰기 (음성 입력) =====
+// 브라우저의 음성 인식(크롬·사파리)으로 말한 것을 글자로 바꿔 칸에 넣어요
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const VOICE_FIELDS = '#ans, #nameIn, textarea[id^="sc"], #bLine, #bSound';
+let rec = null, recEl = null;
+function stopVoice(){ if (rec){ try{ rec.stop(); }catch(e){} } }
+function toggleVoice(btn){
+  if (!SR){ toast('이 브라우저에서는 말로 쓰기가 안 돼요. 크롬에서 열어 주세요 🙏'); return; }
+  const el = $(btn.dataset.for);
+  if (rec){ const same = recEl === el; stopVoice(); if (same) return; }
+  if (!el) return;
+  const base = el.value.trim() ? el.value.trim() + ' ' : '';
+  const max = el.maxLength > 0 ? el.maxLength : 2000;
+  rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = true;
+  recEl = el; btn.classList.add('on'); btn.innerHTML = btn.dataset.small ? '⏹️ 그만 말하기' : '⏹️';
+  rec.onresult = e => {
+    let t = '';
+    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    el.value = (base + t.trim()).slice(0, max);
+    el.dispatchEvent(new Event('input', { bubbles:true }));
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('마이크를 허용해 주세요 🎤 (주소창 왼쪽 아이콘 → 마이크 허용)');
+    else if (e.error === 'no-speech') toast('소리가 안 들렸어요. 다시 눌러서 말해 봐요 🎤');
+    else if (e.error === 'network') toast('인터넷이 연결돼야 말로 쓰기를 할 수 있어요 🌐');
+  };
+  rec.onend = () => {
+    btn.classList.remove('on'); btn.innerHTML = btn.dataset.small ? '🎤 말로 쓰기' : '🎤';
+    rec = null; recEl = null;
+    if (document.body.contains(el)) el.focus();
+  };
+  try{ rec.start(); toast('🎤 듣고 있어요! 다 말하면 버튼을 다시 눌러요'); }
+  catch(e){ rec = null; recEl = null; btn.classList.remove('on'); btn.innerHTML = btn.dataset.small ? '🎤 말로 쓰기' : '🎤'; }
+}
+// 화면이 바뀔 때마다 글 쓰는 칸 옆에 마이크 버튼을 붙여요
+function addMics(){
+  if (recEl && !document.body.contains(recEl)) stopVoice();
+  document.querySelectorAll(VOICE_FIELDS).forEach(el => {
+    if (el.dataset.mic) return;
+    el.dataset.mic = '1';
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.for = el.id; b.title = '말로 쓰기';
+    b.onclick = () => toggleVoice(b);
+    if (el.id === 'ans'){ b.className = 'mic'; b.innerHTML = '🎤'; el.after(b); }
+    else { b.className = 'mic-s no-print'; b.dataset.small = '1'; b.innerHTML = '🎤 말로 쓰기'; el.after(b); }
+  });
+}
+new MutationObserver(addMics).observe($('app'), { childList:true, subtree:true });
 
 load(); if (genre()) MISSIONS = buildCourse(genre()); render();
 </script>
